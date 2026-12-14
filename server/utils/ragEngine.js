@@ -12,8 +12,12 @@ const PYTHON_BIN =
 
 function runPythonWorker(payload, timeoutMs = 120000) {
   return new Promise((resolve, reject) => {
-    const child = spawn(PYTHON_BIN, [WORKER_PATH], {
-      env: { ...process.env, PYTHONIOENCODING: 'utf-8' },
+    const child = spawn(PYTHON_BIN, ['-B', WORKER_PATH], {
+      env: {
+        ...process.env,
+        PYTHONIOENCODING: 'utf-8',
+        PYTHONDONTWRITEBYTECODE: '1',
+      },
       stdio: ['pipe', 'pipe', 'pipe'],
     });
 

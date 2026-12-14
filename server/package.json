@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "node --watch index.js",
+    "dev": "node --watch-path=index.js --watch-path=routes --watch-path=models --watch-path=middleware --watch-path=utils index.js",
     "start": "node index.js"
   },
   "dependencies": {

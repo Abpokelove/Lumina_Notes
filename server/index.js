@@ -58,12 +58,22 @@ app.use((err, req, res, next) => {
 
 async function startServer() {
   try {
-    await mongoose.connect(MONGODB_URI);
+    await mongoose.connect(MONGODB_URI, {
+      maxPoolSize: 10,
+      serverSelectionTimeoutMS: 12000,
+      socketTimeoutMS: 45000,
+      family: 4,
+    });
     console.log('Lumina StudyDesk database connected.');
 
-    app.listen(PORT, () => {
+    mongoose.connection.on('error', (dbErr) => {
+      console.error('Database connection warning:', dbErr.message);
+    });
+
+    const server = app.listen(PORT, () => {
       console.log(`Lumina StudyDesk server listening on http://127.0.0.1:${PORT}`);
     });
+    server.requestTimeout = 120000;
   } catch (err) {
     console.error('Failed to start server:', err.message);
     process.exit(1);
