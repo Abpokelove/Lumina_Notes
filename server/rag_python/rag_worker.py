@@ -16,7 +16,6 @@ from pathlib import Path
 
 warnings.filterwarnings("ignore")
 
-import pymupdf
 import numpy as np
 from dotenv import load_dotenv
 from google import genai
@@ -27,8 +26,8 @@ ENV_PATH = Path(__file__).resolve().parent.parent / ".env"
 if ENV_PATH.exists():
     load_dotenv(dotenv_path=ENV_PATH, override=False)
 
-CHAT_MODEL = "gemini-3.8-flash"
-FALLBACK_CHAT_MODELS = ["gemini-3.7-flash", "gemini-3.5-flash-lite"]
+CHAT_MODEL = "gemini-3.5-flash-lite"
+FALLBACK_CHAT_MODELS = ["gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.1-flash-lite"]
 EMBED_MODEL = "gemini-embedding-2"
 DIMENSIONS = 768
 
@@ -41,8 +40,8 @@ STOPWORDS = {
 
 client = genai.Client(
     http_options=types.HttpOptions(
-        timeout=45000,
-        retry_options=types.HttpRetryOptions(attempts=2),
+        timeout=10000,
+        retry_options=types.HttpRetryOptions(attempts=1),
     )
 )
 
@@ -155,6 +154,8 @@ def extract_pdf_text_with_gemini(pdf_path: str) -> tuple[str, bool]:
     Extracts text using PyMuPDF first; if the PDF is image-based (scanned/slide images),
     uses Gemini multimodal understanding directly on the PDF bytes.
     """
+    import pymupdf
+
     doc = pymupdf.open(pdf_path)
     try:
         pages_text = [page.get_text("text") for page in doc]
@@ -249,6 +250,53 @@ def cosine_similarities(query_vec: list[float], vectors: list[list[float]]) -> n
     return scores
 
 
+def extractive_fallback(question: str, mode: str, top_chunks: list[dict]) -> str:
+    """Cleanly summarizes retrieved chunks if all remote LLM models are temporarily overloaded."""
+    q_words = {
+        w for w in re.findall(r"[a-z0-9]+", question.lower())
+        if len(w) > 2 and w not in STOPWORDS
+    }
+    scored_lines = []
+    for rank, chunk in enumerate(top_chunks):
+        units = [
+            u.strip()
+            for u in re.split(r"(?<=[.!?])\s+|\n+", chunk.get("text", ""))
+            if len(u.strip()) > 20
+        ]
+        for u in units:
+            u_words = set(re.findall(r"[a-z0-9]+", u.lower()))
+            overlap = len(q_words & u_words)
+            scored_lines.append((overlap * 3 + (len(top_chunks) - rank) * 0.4, u, chunk.get("docTitle", "")))
+
+    scored_lines.sort(key=lambda x: -x[0])
+    picked = []
+    seen = set()
+    for _, line, title in scored_lines:
+        sig = line[:48].lower()
+        if sig not in seen:
+            seen.add(sig)
+            picked.append((line, title))
+        if len(picked) >= 4:
+            break
+
+    if not picked:
+        return top_chunks[0]["text"]
+
+    if mode == "quiz":
+        return "\n\n".join(
+            f"Q{i+1}. Based on {t}, explain this concept:\n• Answer: {l}"
+            for i, (l, t) in enumerate(picked[:3])
+        )
+    if mode == "summary":
+        return "Key Study Summary:\n\n" + "\n".join(f"• {l}" for l, _ in picked)
+
+    lead = picked[0][0]
+    rest = [l for l, _ in picked[1:]]
+    if rest:
+        return f"{lead}\n\nKey Points:\n" + "\n".join(f"• {l}" for l in rest)
+    return lead
+
+
 def handle_ask(payload: dict) -> dict:
     question = (payload.get("question") or "").strip()
     mode = payload.get("mode") or "answer"
@@ -339,13 +387,15 @@ def handle_ask(payload: dict) -> dict:
             "Keep answers clear, accurate, and concise. Do NOT include bracketed source numbers like [1] or [Source 1]."
         )
 
-    response = generate_with_fallback(
-        contents=f"Context:\n{context_block}\n\nQuestion: {question}",
-        system_instruction=directive,
-        temperature=0.2,
-    )
-
-    answer = (response.text or "").strip()
+    try:
+        response = generate_with_fallback(
+            contents=f"Context:\n{context_block}\n\nQuestion: {question}",
+            system_instruction=directive,
+            temperature=0.2,
+        )
+        answer = (response.text or "").strip()
+    except Exception:
+        answer = extractive_fallback(question, mode, top_chunks)
     if not answer or "not available in your uploaded study materials" in answer.lower():
         return {
             "answer": (
