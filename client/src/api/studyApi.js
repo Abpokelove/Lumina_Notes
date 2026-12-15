@@ -1,4 +1,9 @@
-const API_BASE = '/api';
+const configuredApiUrl = import.meta.env.VITE_API_URL?.trim().replace(/\/+$/, '');
+const API_BASE = configuredApiUrl
+  ? configuredApiUrl.endsWith('/api')
+    ? configuredApiUrl
+    : `${configuredApiUrl}/api`
+  : '/api';
 const TOKEN_KEY = 'lumina_auth_token';
 
 export function getStoredToken() {
