@@ -1,7 +1,10 @@
 import express from 'express';
 import Note from '../models/Note.js';
 import { requireAuth } from '../middleware/auth.js';
-import { embedTextsWithPython } from '../utils/ragEngine.js';
+import {
+  embedTextsWithPython,
+  RETRIEVAL_EMBEDDING_VERSION,
+} from '../utils/ragEngine.js';
 
 const router = express.Router();
 router.use(requireAuth);
@@ -53,9 +56,13 @@ router.post('/', async (req, res, next) => {
     }
 
     let embedding = [];
+    let embeddingVersion = '';
     try {
       const [vec] = await embedTextsWithPython([`${title.trim()}\n${content.trim()}`]);
-      if (vec) embedding = vec;
+      if (vec) {
+        embedding = vec;
+        embeddingVersion = RETRIEVAL_EMBEDDING_VERSION;
+      }
     } catch {
       // Note still saves even if embedding service is temporarily unavailable
     }
@@ -73,6 +80,7 @@ router.post('/', async (req, res, next) => {
       rotation,
       tags,
       embedding,
+      embeddingVersion,
     });
 
     res.status(201).json(note);
@@ -93,7 +101,10 @@ router.put('/:id', async (req, res, next) => {
             updatePayload.content ?? existing.content
           }`;
           const [vec] = await embedTextsWithPython([textToEmbed]);
-          if (vec) updatePayload.embedding = vec;
+          if (vec) {
+            updatePayload.embedding = vec;
+            updatePayload.embeddingVersion = RETRIEVAL_EMBEDDING_VERSION;
+          }
         }
       } catch {
         // ignore embedding failure on edit

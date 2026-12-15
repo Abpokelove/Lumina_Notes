@@ -7,6 +7,7 @@ import { fileURLToPath } from 'url';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const WORKER_PATH = path.resolve(__dirname, '../rag_python/rag_worker.py');
+export const RETRIEVAL_EMBEDDING_VERSION = 'gemini-embedding-2-retrieval-v1';
 const PYTHON_BIN =
   process.env.PYTHON_BIN || (process.platform === 'win32' ? 'python' : 'python3');
 
@@ -100,7 +101,10 @@ export async function ingestFileWithPython(buffer, originalName) {
 
 export async function embedTextsWithPython(texts) {
   if (!Array.isArray(texts) || texts.length === 0) return [];
-  const res = await runPythonWorker({ action: 'embed', texts }, 45000);
+  const res = await runPythonWorker(
+    { action: 'embed', texts, taskType: 'RETRIEVAL_DOCUMENT' },
+    45000
+  );
   return res.embeddings || [];
 }
 
@@ -116,6 +120,7 @@ export async function askPythonRag(question, mode, documents = [], notes = []) {
         chunkIndex: chunk.index,
         text: chunk.text,
         embedding: chunk.embedding || [],
+        embeddingVersion: chunk.embeddingVersion || '',
       });
     }
   }
@@ -128,6 +133,7 @@ export async function askPythonRag(question, mode, documents = [], notes = []) {
       chunkIndex: 0,
       text: `${note.title}\n${note.content}`,
       embedding: note.embedding || [],
+      embeddingVersion: note.embeddingVersion || '',
     });
   }
 

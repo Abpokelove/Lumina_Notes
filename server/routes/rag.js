@@ -140,7 +140,12 @@ router.post('/ask', async (req, res, next) => {
           noteOps.push(
             Note.updateOne(
               { _id: item.docId, userId: req.user._id },
-              { $set: { embedding: item.embedding } }
+              {
+                $set: {
+                  embedding: item.embedding,
+                  embeddingVersion: item.embeddingVersion || '',
+                },
+              }
             )
           );
         } else {
@@ -152,6 +157,7 @@ router.post('/ask', async (req, res, next) => {
         const setObj = {};
         for (const it of items) {
           setObj[`chunks.${it.chunkIndex}.embedding`] = it.embedding;
+          setObj[`chunks.${it.chunkIndex}.embeddingVersion`] = it.embeddingVersion || '';
         }
         return StudyDocument.updateOne({ _id: docId, userId: req.user._id }, { $set: setObj });
       });

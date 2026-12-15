@@ -6,6 +6,7 @@ const chunkSchema = new mongoose.Schema(
     text: { type: String, required: true },
     wordCount: { type: Number, default: 0 },
     embedding: { type: [Number], default: [] },
+    embeddingVersion: { type: String, default: '' },
   },
   { _id: false }
 );

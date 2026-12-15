@@ -48,6 +48,7 @@ const noteSchema = new mongoose.Schema(
     },
     tags: [{ type: String, trim: true }],
     embedding: { type: [Number], default: [] },
+    embeddingVersion: { type: String, default: '' },
   },
   {
     timestamps: true,

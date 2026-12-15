@@ -21,9 +21,18 @@ const MODES = [
 ];
 
 const QUICK_PROMPTS = [
-  'Summarize the main concepts in my uploaded document.',
-  'Generate a quick 3-question study quiz from my materials.',
-  'List the key definitions and frameworks covered.',
+  {
+    text: 'Summarize the main concepts in my uploaded document.',
+    mode: 'summary',
+  },
+  {
+    text: 'Generate a quick 3-question study quiz from my materials.',
+    mode: 'quiz',
+  },
+  {
+    text: 'List the key definitions and frameworks covered.',
+    mode: 'summary',
+  },
 ];
 
 export default function RagChatbot({
@@ -409,13 +418,16 @@ export default function RagChatbot({
           <div className="flex flex-wrap gap-1.5">
             {QUICK_PROMPTS.map((prompt) => (
               <button
-                key={prompt}
+                key={prompt.text}
                 type="button"
-                onClick={() => setQuestion(prompt)}
+                onClick={() => {
+                  setQuestion(prompt.text);
+                  setMode(prompt.mode);
+                }}
                 className="inline-flex items-center gap-1 rounded-full border border-white/85 bg-white/75 px-3 py-1 text-xs font-medium text-[#334155] transition hover:bg-white hover:text-[#1E6B5E]"
               >
                 <HelpCircle className="h-3 w-3 text-[#1E6B5E]" />
-                {prompt}
+                {prompt.text}
               </button>
             ))}
           </div>
